@@ -1,6 +1,6 @@
 # Contributing to UnitCellMC.jl
 
-Thanks for your interest in contributing to UnitCellMC! 
+Thanks for your interest in contributing to UnitCellMC!
 
 Contributing is open to anybody, and we encourage feedback and support from the community. We accept code built with AI tools, although all changes should be hand-reviewed for accuracy and fit within the existing codebase before a pull request is opened.
 

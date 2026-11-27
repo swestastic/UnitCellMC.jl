@@ -6,10 +6,10 @@ any algorithm, and each of the three can be extended without touching the
 other two. This page describes the contracts that make that work and gives
 step-by-step recipes for adding a model, an algorithm, or a measurement.
 
-If you follow the conventions below, your extension gets the whole driver
-stack for free: [`run_simulation`](@ref UnitCellMC.run_simulation), [`sweep_Ts`](@ref UnitCellMC.sweep_Ts) (threaded runs,
-annealing, reproducible per-run RNGs), binning and jackknife analysis, and
-the IO layer.
+Follow the conventions below and your extension gets the whole driver stack
+for free: [`run_simulation`](@ref UnitCellMC.run_simulation), [`sweep_Ts`](@ref UnitCellMC.sweep_Ts)
+(threaded runs, annealing, reproducible per-run RNGs), binning and jackknife
+analysis, and the IO layer.
 
 ## The layering rule
 
@@ -24,16 +24,14 @@ Simulation    drivers that tie everything together
 IO            writing results
 ```
 
-The dependency direction only ever points downward in this list. In practice
-that means:
+The dependency direction only ever points downward in this list. In practice:
 
-- **Algorithms** never read model fields. They call hook functions
+- **Algorithms** never read model fields; they call hook functions
   ([`propose`](@ref UnitCellMC.propose), [`energy_difference`](@ref UnitCellMC.energy_difference),
   [`cluster_bond_probability`](@ref UnitCellMC.cluster_bond_probability), ...) that models implement.
 - **Models** never see algorithm internals. The cluster algorithms hand them
-  a context object (which the model itself created in `cluster_context`) and,
-  for Swendsen-Wang, a [`ClusterWorkspace`](@ref UnitCellMC.ClusterWorkspace) whose labels they read via
-  the documented fields.
+  a context object (created by the model itself in `cluster_context`) and,
+  for Swendsen-Wang, a [`ClusterWorkspace`](@ref UnitCellMC.ClusterWorkspace) whose labels they read.
 - **Geometry** exposes the neighbor table (`geometry.neighbor_table[site]`
   gives parallel `bonds`/`templates`/`neighbors` vectors) and coordinate
   helpers ([`site_at`](@ref UnitCellMC.site_at), [`build_displacement_classes`](@ref UnitCellMC.build_displacement_classes),
@@ -42,7 +40,7 @@ that means:
 - **State** objects own their running totals. Only `apply_update!` and the
   model's cluster workers mutate them, and every mutation keeps them exactly
   consistent with the configuration (the test suite recomputes them from
-  scratch after every update — your extension should keep that discipline).
+  scratch after every update — keep that discipline).
 
 ### Source tree and include order
 
@@ -61,13 +59,12 @@ src/
 ```
 
 Include order in `src/UnitCellMC.jl` is significant: state structs come
-before models (model method signatures name state types), while
-`initialize_state` methods come after models (their signatures name model
-types). Algorithms come before models because models add methods to
-algorithm-dispatched hooks (`propose`, `cluster_bond_probability`, ...).
-When you add files, include them in the matching directory's umbrella file
-(`State/State.jl`, `Algorithms/Algorithms.jl`, `Models/Models.jl`), not in
-`UnitCellMC.jl`.
+before models (model method signatures name state types), `initialize_state`
+methods come after models (their signatures name model types), and
+algorithms come before models (models add methods to algorithm-dispatched
+hooks like `propose` and `cluster_bond_probability`). Include new files in
+the matching directory's umbrella file (`State/State.jl`,
+`Algorithms/Algorithms.jl`, `Models/Models.jl`), not in `UnitCellMC.jl`.
 
 ## Conventions
 
@@ -75,9 +72,9 @@ When you add files, include them in the matching directory's umbrella file
   functions, Unicode math names (`ΔE`) where they aid readability.
 - **Filenames:** one type family per file, named after it
   (`Models/Heisenberg.jl`, `Algorithms/Heatbath.jl`, `State/HeisenbergState.jl`).
-- **RNG:** every random draw goes through an explicit `rng`. Public functions
-  take `rng = Random.default_rng()` as a keyword; internal hooks take `rng`
-  as the first positional argument. Never call `rand()` without an `rng`, and
+- **RNG:** every random draw goes through an explicit `rng` — a keyword
+  `rng = Random.default_rng()` on public functions, the first positional
+  argument on internal hooks. Never call `rand()` without an `rng`, and
   never change the order of draws in an existing code path (simulation
   results are guaranteed bit-identical across thread counts).
 - **Validation:** validate eagerly and throw `ArgumentError` with the
@@ -91,12 +88,9 @@ When you add files, include them in the matching directory's umbrella file
 ## Adding a model
 
 A model is five pieces: a state type, an initializer, a model struct, the
-update methods, and the measurement hooks. Worked example skeleton: a
-Heisenberg model. (The Heisenberg model is now implemented — see
-`src/Models/Heisenberg.jl`, which stores the per-site components in three
-arrays and couples the field to `x`; the skeleton below is the minimal
-contract.)
-
+update methods, and the measurement hooks. The skeleton below uses a
+Heisenberg model as the worked example (see the full implementation in
+`src/Models/Heisenberg.jl`).
 
 ### 1. The state type — `src/State/HeisenbergState.jl`
 
@@ -114,12 +108,11 @@ Include it from `src/State/State.jl`. The running totals are the contract:
 any function that mutates `spins` must update them in the same step. Generic
 code reads them through the [`total_energy`](@ref UnitCellMC.total_energy)
 and [`magnetization_value`](@ref UnitCellMC.magnetization_value) accessors,
-so a state that stores them differently overrides those rather than every
-read site.
+so a state that stores them differently overrides those instead.
 
 ### 2. The update application — in the same state file
 
-`apply_update!` is model-free by construction: the [`SpinUpdate`](@ref UnitCellMC.SpinUpdate)
+`apply_update!` is model-free: the [`SpinUpdate`](@ref UnitCellMC.SpinUpdate)
 proposal carries everything needed, including the magnetization change (only
 the model knows how its local values map to magnetization).
 
@@ -204,15 +197,15 @@ That one hook is all every local-update algorithm needs: Metropolis, Glauber,
 and any custom local-update algorithm whose six-argument
 [`propose`](@ref UnitCellMC.propose) falls back to
 [`propose_value`](@ref UnitCellMC.propose_value) (as the built-in ones do) all
-work immediately. A model can still override a specific algorithm's
-six-argument `propose` when it wants an algorithm-specific move. **Heatbath
-requires one more hook**, [`heatbath_draw`](@ref UnitCellMC.heatbath_draw):
-draw the site's new value from its single-site conditional distribution and
-return it as a `SpinUpdate` (the `cache` argument is the run's
+work immediately. A model can still override a specific algorithm's `propose`
+for an algorithm-specific move. **Heatbath requires one more hook**,
+[`heatbath_draw`](@ref UnitCellMC.heatbath_draw): draw the site's new value
+from its single-site conditional distribution and return it as a `SpinUpdate`
+(the `cache` argument is the run's
 [`AcceptanceCache`](@ref UnitCellMC.AcceptanceCache) when
-`tabulate_acceptance(model)` is true, `nothing` otherwise). In the inner loop,
-hoist `J = couplings(model)` once and index `J[template]`; the per-site
-`templates` vector exists precisely for this.
+`tabulate_acceptance(model)` is true, `nothing` otherwise). In the inner
+loop, hoist `J = couplings(model)` once and index `J[template]`; the
+per-site `templates` vector exists precisely for this.
 
 Measurement hooks:
 
@@ -265,7 +258,7 @@ The ghost-site contract: ghost `g` sits at index [`ghost_site`](@ref UnitCellMC.
 Swendsen-Wang form, call [`draw_cluster_flips!`](@ref UnitCellMC.draw_cluster_flips!)`(rng, workspace,
 geometry)` first — it draws one coin flip per cluster and freezes the
 ghost-attached ones — then mutate using `workspace.labels` (site → cluster
-label). Look at `Models/XY.jl` for a complete example.
+label). See `Models/XY.jl` for a complete example.
 
 ### 6. Registration checklist
 
@@ -306,32 +299,31 @@ Rules of the road:
 
 - **Reuse the single-site contract.** If your algorithm is a local-update
   scheme, build `step!` out of [`propose`](@ref UnitCellMC.propose) → [`energy_difference`](@ref UnitCellMC.energy_difference)
-  → [`apply_update!`](@ref UnitCellMC.apply_update!) (as `Metropolis.jl`/`Glauber.jl` do), and make
-  your six-argument `propose` fall back to the model's
+  → [`apply_update!`](@ref UnitCellMC.apply_update!) (as `Metropolis.jl`/`Glauber.jl` do), with your
+  six-argument `propose` falling back to the model's
   [`propose_value`](@ref UnitCellMC.propose_value) hook: every model then
   works with it immediately, with no model-side code.
 - **Never read model fields or state fields directly in the driver** — go
   through the hooks. The algorithm should not know what a spin is.
 - [`steps_per_sweep`](@ref UnitCellMC.steps_per_sweep) defaults to `geometry.n_sites` (one update per
-  site per sweep). Define `steps_per_sweep(::MyAlgorithm, ::Geometry) = 1` in
-  your algorithm's file if one `step!` already moves a macroscopic fraction
-  of the lattice (as the cluster algorithms do).
+  site per sweep). Define `steps_per_sweep(::MyAlgorithm, ::Geometry) = 1`
+  if one `step!` already moves a macroscopic fraction of the lattice (as the
+  cluster algorithms do).
 - If a step needs lattice-sized scratch arrays, implement
   [`algorithm_workspace`](@ref UnitCellMC.algorithm_workspace)`(::MyAlgorithm, model, geometry, state)` to
   return a reusable workspace (see [`ClusterWorkspace`](@ref UnitCellMC.ClusterWorkspace)); `step!` must
-  also accept `workspace = nothing` and allocate then. If part of that
-  workspace is deterministic and geometry-only (like a lattice coloring),
-  expose it through [`shared_workspace`](@ref UnitCellMC.shared_workspace) and receive it with a
-  defaulted fifth argument —
+  still accept `workspace = nothing` and allocate. If part of the workspace
+  is deterministic and geometry-only (like a lattice coloring), expose it
+  through [`shared_workspace`](@ref UnitCellMC.shared_workspace) and receive
+  it with a defaulted fifth argument —
   `algorithm_workspace(alg::MyAlgorithm, model, geometry, state, shared = shared_workspace(alg, model, geometry))` —
   so [`sweep_Ts`](@ref UnitCellMC.sweep_Ts) builds it once per sweep instead of
-  once per (temperature, run). (A four-argument method that delegates to the
-  five-argument form without a five-argument method of its own recurses
-  through the fallback forever — write the defaulted single method. Custom
-  proposal schemes that expose [`visiting_order`](@ref UnitCellMC.visiting_order) likewise
-  receive the shared order by defining
+  once per (temperature, run). Write it as the single defaulted method: a
+  four-argument method that delegates to the five-argument form recurses
+  through the fallback forever. Proposal schemes that expose
+  [`visiting_order`](@ref UnitCellMC.visiting_order) receive the shared order the same way, by defining
   `proposal_workspace(scheme, geometry, order)`; without it the order is
-  discarded and rebuilt per run.)
+  rebuilt per run.
 - The diagnostic keys returned by [`diagnostic_values`](@ref UnitCellMC.diagnostic_values) must be exactly
   [`available_diagnostics`](@ref UnitCellMC.available_diagnostics)`(MyAlgorithm)`; the container validates
   this up front ([`validate_run`](@ref UnitCellMC.validate_run)).
@@ -370,7 +362,8 @@ and resolved by the registry in `src/Measurements/Optional.jl`. To add one
 (e.g. `:helicity_modulus`):
 
 1. Write an entry builder `helicity_modulus_entry(model, geometry)` returning
-   `(obs::Vector{`[`Observable`](@ref UnitCellMC.Observable)`}, der::Vector{`[`DerivedObservable`](@ref UnitCellMC.DerivedObservable)`})`.
+   a `(obs, der)` tuple of [`Observable`](@ref UnitCellMC.Observable) and
+   [`DerivedObservable`](@ref UnitCellMC.DerivedObservable) vectors.
 2. Register it with one method:
    `optional_observables(model, geometry, ::Val{:helicity_modulus}) = helicity_modulus_entry(model, geometry)`.
 3. Advertise it: add the name to `_COMMON_MEASUREMENTS` (if every model
@@ -381,7 +374,7 @@ and resolved by the registry in `src/Measurements/Optional.jl`. To add one
    [`validate_dependencies`](@ref UnitCellMC.validate_dependencies) checks them at construction.
 
 Unknown or unsupported names throw an `ArgumentError` listing the
-[`available_measurements`](@ref UnitCellMC.available_measurements) — so the registry is the single source of
+[`available_measurements`](@ref UnitCellMC.available_measurements), so the registry is the single source of
 truth. Model physics used by a measurement (like [`binder_denominator`](@ref UnitCellMC.binder_denominator)
 or [`clock_angle_order`](@ref UnitCellMC.clock_angle_order)) belongs in the model's file, not in the
 measurement code.
@@ -390,8 +383,7 @@ An [`Observable`](@ref UnitCellMC.Observable)'s `value(state)` may return any nu
 scalar or array the binning arithmetic supports; on the analysis side,
 [`average_and_error`](@ref UnitCellMC.average_and_error) covers the built-in
 `Float64`/`ComplexF64` shapes and has a generic `Vector{<:AbstractArray}`
-fallback, so other element types (say `Float32` vectors) analyze without
-defining new methods.
+fallback, so other element types analyze without defining new methods.
 
 ## A note on geometry
 

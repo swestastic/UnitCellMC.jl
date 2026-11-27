@@ -2,28 +2,23 @@
 
 ## Ising Model
 
-The Ising model is described by the following Hamiltonian:
+The Ising Hamiltonian is
 $$H=-\sum_{\langle i, j \rangle} J_{ij}s_i s_j - \sum_i h_i s_i$$
 
-Where $J_{ij}$ is the interaction strength between site $i$ and site $j$, $s_i$ is the value of site $i$ ($\pm1$), and $h_i$ is the external field strength at site $i$.
+with coupling $J_{ij}$ between sites $i$ and $j$, spin $s_i = \pm 1$, and external field $h_i$.
 
-Create an Ising model with one coupling per bond template and one field value
-per site in the unit cell:
+Create an Ising model with one coupling per bond template and one field value per site in the unit cell:
 
 ```julia
 model = IsingModel([J₁, J₂], [h₁, h₂])
 ```
 
-The length of `h` must equal the number of sites in the unit cell.
-
 ## XY Model
 
-The XY model is described by the Hamiltonian:
+The XY Hamiltonian is
 $$H=-\sum_{\langle i, j \rangle} J_{ij}\cos(\theta_i - \theta_j) - \sum_i h_i \cos(\theta_i)$$
 
-where $\theta_i \in [0, 2\pi)$ is the angle of the $O(2)$ spin on site $i$,
-and the external field points along the x-axis. It is constructed with the
-same argument layout as the Ising model:
+where $\theta_i \in [0, 2\pi)$ is the angle of the $O(2)$ spin on site $i$ and the external field points along the x-axis. It uses the same argument layout as the Ising model:
 
 ```julia
 model = XYModel([J₁, J₂], [h₁, h₂])
@@ -47,8 +42,7 @@ model = ClockModel(q, [J₁, J₂], [h₁, h₂])
 
 Metropolis and Glauber propose one of the other $q - 1$ states uniformly. The Wolff and
 Swendsen-Wang updates reflect clusters across one of the $q$ mirror lines of
-the clock, $n \mapsto (m - n) \bmod q$, which maps clock states onto clock
-states.
+the clock, $n \mapsto (m - n) \bmod q$.
 
 Besides the measurements shared with the XY model, the clock model accepts
 the optional `:clock_order_parameter` measurement,
@@ -61,11 +55,11 @@ phase.
 ## Heisenberg Model
 
 The classical Heisenberg model places a unit vector $\mathbf{v}_i \in S^2$ on
-each site, with the Hamiltonian:
+each site, with Hamiltonian
 $$H=-\sum_{\langle i, j \rangle} J_{ij}\,\mathbf{v}_i \cdot \mathbf{v}_j - \sum_i h_i v_i^x$$
 
 where the external field points along the x-axis, as for the XY and clock
-models. It is constructed with the same argument layout:
+models. It uses the same argument layout:
 
 ```julia
 model = HeisenbergModel([J₁, J₂], [h₁, h₂])

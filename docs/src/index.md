@@ -6,13 +6,12 @@ lattice geometries.
 ## Overview
 
 UnitCellMC.jl provides a flexible framework for simulating classical
-lattice models. It currently supports the Ising, XY, q-state clock, and
-Heisenberg models with Metropolis, Glauber, Wolff, and Swendsen-Wang update
-algorithms, with further extensions planned.
+lattice models. It supports the Ising, XY, q-state clock, and
+Heisenberg models with local-update (Metropolis, Glauber, heatbath,
+overrelaxation) and cluster (Wolff, Swendsen-Wang) algorithms.
 
-The geometry of the system is separated from the physical model,
-allowing the same simulation framework to be used with different
-lattice geometries.
+The geometry of the system is separated from the physical model, so the
+same simulation framework works on any lattice.
 
 For a guided walkthrough, see the [Getting Started](@ref) page or one
 of the tutorials; to add your own model, algorithm, or measurement, see

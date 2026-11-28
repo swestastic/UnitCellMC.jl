@@ -2,25 +2,24 @@
 
 ## Installation
 
-To install [UnitCellMC.jl](https://github.com/swestastic/UnitCellMC.jl),
-simply open the Julia REPL and run the command
+Install [UnitCellMC.jl](https://github.com/swestastic/UnitCellMC.jl)
+from the Julia REPL:
 
 ```julia
 julia> ]
 pkg> add UnitCellMC
 ```
 
-or equivalently via `Pkg` do
+or via `Pkg`:
 
 ```julia
 julia> using Pkg; Pkg.add("UnitCellMC")
 ```
 
-The main user-facing types and functions are exported, so
-`using UnitCellMC` is enough for a standard run. Lattice types
-(`UnitCell`, `Lattice`, `Bond`) are provided by LatticeUtilities, which
-must be loaded separately. The tutorials alias the modules for brevity
-and use qualified names:
+The user-facing API is exported, so `using UnitCellMC` is enough for a
+standard run. Lattice types (`UnitCell`, `Lattice`, `Bond`) come from
+LatticeUtilities, which must be loaded separately. The tutorials alias
+both modules and use qualified names:
 
 ```julia
 import UnitCellMC as ucmc
@@ -36,7 +35,7 @@ using LatticeUtilities
 
 ## Basic Workflow
 
-A typical simulation consists of several components:
+A typical simulation consists of:
 
 1. Define a lattice geometry.
 2. Define a model.

@@ -1,6 +1,6 @@
 name = "UnitCellMC"
 uuid = "b1365717-9462-476c-ac33-dbd99b461ba7"
-version = "0.1.0"
+version = "1.0.0"
 authors = ["Kyle Corbett <kyle.corbett@sjsu.edu>"]
 
 [workspace]

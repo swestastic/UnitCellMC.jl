@@ -15,7 +15,14 @@ How do we know that we can trust results from this package? Here are some of the
 - For local-update algorithms, multiple MC runs must be averaged to recover exact enumeration results for  $\langle M \rangle$ and $\chi$.
 
 
-We exactly enumerate small Ising systems, reusing the existing lattice code. The number of states grows as $2^N$, so only quite modest sizes are feasible.
+We exactly enumerate small Ising systems with [`enumerate_Ts`](@ref UnitCellMC.enumerate_Ts), reusing the existing lattice and measurement code. The number of states grows as $2^N$, so only quite modest sizes are feasible.
+
+```julia
+measurements = [:abs_magnetization, :binder_cumulant]
+exact = enumerate_Ts(model, geometry, Ts; measurements = measurements)
+```
+
+The results have the same shape as those of [`sweep_Ts`](@ref UnitCellMC.sweep_Ts), so exact and Monte Carlo values can be compared entry by entry. To evaluate many temperatures without choosing them up front, enumerate once with [`enumerate_states`](@ref UnitCellMC.enumerate_states) and call [`analyze`](@ref UnitCellMC.analyze) on the returned ensemble at each temperature.
 
 **Figure parameters:** 4×4 periodic square lattice ($N=16$), $J=1$, $h=0$;
 65,536 enumerated configurations; MC temperatures `4.0:-0.25:1.0`;
@@ -24,15 +31,6 @@ We exactly enumerate small Ising systems, reusing the existing lattice code. The
 `simulated_annealing = false`.
 
 ![Exact enumeration compared with Metropolis, Glauber, heatbath, Wolff, and Swendsen–Wang results for energy, magnetization squared, specific heat, and magnetic susceptibility on a 4×4 periodic square Ising lattice.](assets/ising_exact_enumeration_square_4x4.png)
-
-| N_sites | Memory Required |
-| --- | --- |
-| 10 | 1.02KB |
-| 20 | 1.05MB |
-| 30 | 1.07GB |
-| 40 | 1.10TB |
-
-Note that these numbers do not account for additional overhead required by the operating system, Julia, or other necessary parts of the UnitCellMC.jl code. This is strictly for the size required to store all possible configurations in memory.
 
 The Hamiltonian of the Ising model:
 
@@ -46,34 +44,21 @@ Partition function:
 Z(\beta) = \sum_{\{S\}} e^{-\beta H(\{S\})}.
 ```
 
-Exact enumeration evaluates the energy $H(\{S\})$ of every state and accumulates its Boltzmann weight $e^{-\beta H(\{S\})}$ into $Z$.
+Exact enumeration evaluates the energy $H(\{S\})$ of every state. All states with the same energy share one Boltzmann weight, so instead of storing the states, the code keeps the number of states $g_l$ in each energy level $E_l$ and the sum of each observable over them:
 
-Since UnitCellMC.jl stores the spins in a 1D array regardless of lattice geometry, these configurations are easy to generate using bitwise operators:
-
-```julia
-function generate_states(n_sites)
-
-    states = Vector{Vector{Int8}}(undef, 2^n_sites)
-
-    for config_int in 0:(2^n_sites - 1)
-        spins = Int8[
-            2 * ((config_int >> i) & 1) - 1
-            for i in 0:n_sites-1
-        ]
-
-        states[config_int + 1] = spins
-    end
-
-    return states
-end
+```math
+Z(\beta) = \sum_l g_l \, e^{-\beta E_l}.
 ```
+
+A 5×5 periodic square lattice with $J=1$ and $h=0$ has $2^{25} \approx 3.4 \times 10^7$ states but only 20 energy levels. Run time, not memory, is therefore what limits the system size: it doubles with every added site.
 
 ### Observable calculation
 
 The expectation value of an observable is
 
 ```math
-\langle \mathcal{O} \rangle = \frac{1}{Z} \sum_{\{S\}} \mathcal{O}(\{S\}) e^{-\beta H(\{S\})}.
+\langle \mathcal{O} \rangle = \frac{1}{Z} \sum_{\{S\}} \mathcal{O}(\{S\}) e^{-\beta H(\{S\})}
+= \frac{1}{Z} \sum_l e^{-\beta E_l} \sum_{\{S\} \in l} \mathcal{O}(\{S\}).
 ```
 
 Some examples:
@@ -121,6 +106,15 @@ which, at $h=0$, reduces to $\chi = \beta \langle M^2 \rangle$ due to the symmet
 - h=0 only
 - Periodic 1D chain geometry only
 
+[`transfer_matrix_Ts`](@ref UnitCellMC.transfer_matrix_Ts) computes exact results for a periodic chain of any of the four models, in the same shape as [`sweep_Ts`](@ref UnitCellMC.sweep_Ts):
+
+```julia
+measurements = [:raw_correlation, :structure_factor]
+exact = transfer_matrix_Ts(model, geometry, Ts; measurements = measurements)
+```
+
+For a single temperature, call [`transfer_matrix`](@ref UnitCellMC.transfer_matrix). The mean magnitude $\langle |\mathbf{m}| \rangle$ and the Binder cumulant are not available from this method.
+
 For a periodic chain with nearest-neighbor coupling $J$ and zero field, the
 Boltzmann weight can be written as a product of local transfer kernels. With
 $K = J/T$ and unit spin $\mathbf{u}_i$,
@@ -162,7 +156,9 @@ at zero field. The spectra used here are:
 - **Heisenberg:** $\lambda_l = 4\pi i_l(K)$ with degeneracy $2l+1$, where $i_l$
   is a modified spherical Bessel function.
 
-The Bessel spectra are truncated at machine precision; the clock spectrum is
+The Bessel functions come from
+[SpecialFunctions.jl](https://github.com/JuliaMath/SpecialFunctions.jl), and
+their spectra are truncated at machine precision; the clock spectrum is
 evaluated directly. Although these references use chains, transfer matrices can
 also treat finite-width strips in higher dimensions, at a cost exponential in
 the cross-section.

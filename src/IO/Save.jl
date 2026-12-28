@@ -760,3 +760,112 @@ function save_tempering_results(
 
     return dir
 end
+
+"""
+    enumeration_dirname(model, geometry; root = "results")
+
+Construct the output directory path for an [`enumerate_Ts`](@ref) run,
+encoding the model type, system size, and a [`geometry_tag`](@ref) of the
+geometry's connectivity into the directory name. `ExactEnumeration` takes the
+place of the algorithm label, so exact results sit next to the Monte Carlo
+sweeps of the same system (see [`sweep_dirname`](@ref)).
+
+# Arguments
+
+- `model`: The model instance being enumerated (only its type name is used).
+- `geometry`: The lattice geometry; the system size is read from
+  `geometry.lattice.L` (joined component-wise with `"x"`) and the
+  connectivity tag from [`geometry_tag`](@ref).
+- `root`: Base directory under which the directory is created.
+
+# Returns
+
+The path `root/ModelName_ExactEnumeration_LWxH_g<tag>_sweep`, without creating
+it.
+"""
+function enumeration_dirname(model, geometry; root::AbstractString = "results")
+    model_name = string(nameof(typeof(model)))
+    L_str      = join(geometry.lattice.L, "x")
+    return joinpath(root, "$(model_name)_ExactEnumeration_L$(L_str)_g$(geometry_tag(geometry))_sweep")
+end
+
+"""
+    save_enumeration_metadata(dir, model, geometry, Ts; measurements = nothing)
+
+Write a `metadata.txt` file in `dir` recording the model, system size, number
+of enumerated configurations, temperatures, and Julia version of an
+[`enumerate_Ts`](@ref) run. No seed is recorded, since the results are
+deterministic.
+
+# Arguments
+
+- `dir`: Directory to write `metadata.txt` into (must already exist).
+- `model`: The model instance, written via its `show` representation.
+- `geometry`: The lattice geometry, giving the system size.
+- `Ts`: The temperatures evaluated.
+- `measurements`: The optional measurements included; written as `unknown`
+  when `nothing`.
+"""
+function save_enumeration_metadata(dir, model, geometry, Ts; measurements = nothing)
+    open(joinpath(dir, "metadata.txt"), "w") do io
+        println(io, "model = ", model)
+        println(io, "method = exact enumeration")
+        println(io, "L = ", geometry.lattice.L)
+        println(io, "n_configurations = ", big(2)^geometry.n_sites)
+        println(io, "temperatures = ", Ts)
+        println(io, "measurements = ", something(measurements, "unknown"))
+        println(io, "julia_version = ", VERSION)
+    end
+    return nothing
+end
+
+"""
+    save_enumeration_results(results, Ts, model, geometry;
+        root = "results", measurements = nothing)
+
+Save the output of an [`enumerate_Ts`](@ref) run into a single directory, in
+the format of [`save_sweep_results`](@ref): `measurement_results.csv`,
+`correlation_results.csv`, `structure_factor_results.csv`, and
+`magnetization_per_orbital_results.csv`, each spanning all temperatures with a
+leading `temperature` column, plus metadata. The error columns are zero, and
+no autocorrelation file is written. Files for measurements that `results` do
+not contain are not written, and stale ones from an earlier save into the same
+directory are removed.
+
+# Arguments
+
+- `results`: Results for each temperature, same length and order as `Ts`.
+- `Ts`: Temperatures evaluated.
+- `model`, `geometry`: Identify the run; they name the directory and are
+  recorded in the metadata.
+- `root`: Base directory under which the directory is created.
+- `measurements`: The optional measurements included, recorded in the metadata
+  (`unknown` if omitted). [`enumerate_Ts`](@ref) passes them automatically.
+
+# Throws
+
+`ArgumentError` if `results` and `Ts` have different lengths.
+
+# Returns
+
+The path to the created directory (see [`enumeration_dirname`](@ref)).
+"""
+function save_enumeration_results(
+    results, Ts, model, geometry;
+    root::AbstractString = "results",
+    measurements = nothing,
+)
+    length(results) == length(Ts) ||
+        throw(ArgumentError("results ($(length(results))) and Ts ($(length(Ts))) must have the same length"))
+
+    dir = enumeration_dirname(model, geometry; root = root)
+    mkpath(dir)
+    save_enumeration_metadata(dir, model, geometry, Ts; measurements = measurements)
+
+    _write_sweep_csv(dir, "measurement_results.csv", _measurement_frame, Ts, results)
+    _write_sweep_csv(dir, "correlation_results.csv", correlation_rows, Ts, results)
+    _write_sweep_csv(dir, "structure_factor_results.csv", structure_factor_rows, Ts, results)
+    _write_sweep_csv(dir, "magnetization_per_orbital_results.csv", magnetization_per_orbital_rows, Ts, results)
+
+    return dir
+end

@@ -28,6 +28,17 @@ UnitCellMC.merge_containers
 UnitCellMC.autotune_binning
 ```
 
+## Exact enumeration
+
+```@docs
+UnitCellMC.enumerate_Ts
+UnitCellMC.enumerate_states
+UnitCellMC.ExactEnsemble
+UnitCellMC.LevelIndexer
+UnitCellMC.LevelTable
+UnitCellMC._enumerate_block
+```
+
 ## Reproducibility
 
 ```@docs

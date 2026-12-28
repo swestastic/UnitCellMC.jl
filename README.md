@@ -14,7 +14,7 @@ Classical Markov Chain Monte Carlo simulations of spin models with user-defined 
 - **Geometry:** arbitrary lattices built from [LatticeUtilities.jl](https://github.com/SmoQySuite/LatticeUtilities.jl) unit cells, lattices, and bonds. Built-in functionality for coloring lattices.
 - **Measurements:** energy, specific heat, magnetization, susceptibility, Binder cumulant, correlation functions, and structure factors, with binning, jackknife error estimation, and autocorrelation analysis
 - **Drivers:** single-temperature runs, temperature sweeps with optional simulated annealing, and parallel tempering (replica exchange); independent runs and replicas parallelize over threads, with autocorrelation-based autotuning of the measurement spacing and bin size
-- **Exact enumeration:** exact thermal averages of small Ising systems (`enumerate_Ts`), in the same format as a temperature sweep, for checking Monte Carlo results
+- **Exact references:** exact thermal averages of small Ising systems by enumeration (`enumerate_Ts`) and of periodic chains of all four models by transfer matrix (`transfer_matrix_Ts`), in the same format as a temperature sweep, for checking Monte Carlo results
 - **Reproducibility:** every run derives from a single recorded seed and is bit-identical for any thread count; results saved as CSV
 
 ## Installation

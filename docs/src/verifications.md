@@ -106,6 +106,15 @@ which, at $h=0$, reduces to $\chi = \beta \langle M^2 \rangle$ due to the symmet
 - h=0 only
 - Periodic 1D chain geometry only
 
+[`transfer_matrix_Ts`](@ref UnitCellMC.transfer_matrix_Ts) computes exact results for a periodic chain of any of the four models, in the same shape as [`sweep_Ts`](@ref UnitCellMC.sweep_Ts):
+
+```julia
+measurements = [:raw_correlation, :structure_factor]
+exact = transfer_matrix_Ts(model, geometry, Ts; measurements = measurements)
+```
+
+For a single temperature, call [`transfer_matrix`](@ref UnitCellMC.transfer_matrix). The mean magnitude $\langle |\mathbf{m}| \rangle$ and the Binder cumulant are not available from this method.
+
 For a periodic chain with nearest-neighbor coupling $J$ and zero field, the
 Boltzmann weight can be written as a product of local transfer kernels. With
 $K = J/T$ and unit spin $\mathbf{u}_i$,
@@ -147,7 +156,9 @@ at zero field. The spectra used here are:
 - **Heisenberg:** $\lambda_l = 4\pi i_l(K)$ with degeneracy $2l+1$, where $i_l$
   is a modified spherical Bessel function.
 
-The Bessel spectra are truncated at machine precision; the clock spectrum is
+The Bessel functions come from
+[SpecialFunctions.jl](https://github.com/JuliaMath/SpecialFunctions.jl), and
+their spectra are truncated at machine precision; the clock spectrum is
 evaluated directly. Although these references use chains, transfer matrices can
 also treat finite-width strips in higher dimensions, at a cost exponential in
 the cross-section.

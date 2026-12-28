@@ -869,3 +869,105 @@ function save_enumeration_results(
 
     return dir
 end
+
+"""
+    transfer_matrix_dirname(model, geometry; root = "results")
+
+Construct the output directory path for a [`transfer_matrix_Ts`](@ref) run,
+named like [`enumeration_dirname`](@ref) with `TransferMatrix` in place of
+`ExactEnumeration`.
+
+# Arguments
+
+- `model`: The model instance being solved (only its type name is used).
+- `geometry`: The lattice geometry, giving the chain length and the
+  [`geometry_tag`](@ref).
+- `root`: Base directory under which the directory is created.
+
+# Returns
+
+The path `root/ModelName_TransferMatrix_LN_g<tag>_sweep`, without creating it.
+"""
+function transfer_matrix_dirname(model, geometry; root::AbstractString = "results")
+    model_name = string(nameof(typeof(model)))
+    L_str      = join(geometry.lattice.L, "x")
+    return joinpath(root, "$(model_name)_TransferMatrix_L$(L_str)_g$(geometry_tag(geometry))_sweep")
+end
+
+"""
+    save_transfer_matrix_metadata(dir, model, geometry, Ts; measurements = nothing)
+
+Write a `metadata.txt` file in `dir` recording the model, system size,
+temperatures, and Julia version of a [`transfer_matrix_Ts`](@ref) run. No seed
+is recorded, since the results are deterministic.
+
+# Arguments
+
+- `dir`: Directory to write `metadata.txt` into (must already exist).
+- `model`: The model instance, written via its `show` representation.
+- `geometry`: The lattice geometry, giving the system size.
+- `Ts`: The temperatures evaluated.
+- `measurements`: The optional measurements included; written as `unknown`
+  when `nothing`.
+"""
+function save_transfer_matrix_metadata(dir, model, geometry, Ts; measurements = nothing)
+    open(joinpath(dir, "metadata.txt"), "w") do io
+        println(io, "model = ", model)
+        println(io, "method = transfer matrix")
+        println(io, "L = ", geometry.lattice.L)
+        println(io, "temperatures = ", Ts)
+        println(io, "measurements = ", something(measurements, "unknown"))
+        println(io, "julia_version = ", VERSION)
+    end
+    return nothing
+end
+
+"""
+    save_transfer_matrix_results(results, Ts, model, geometry;
+        root = "results", measurements = nothing)
+
+Save the output of a [`transfer_matrix_Ts`](@ref) run into a single directory,
+with the same files as [`save_enumeration_results`](@ref): the
+[`save_sweep_results`](@ref) CSVs without the autocorrelation file, plus
+metadata. The error columns are zero. Files for measurements that `results` do
+not contain are not written, and stale ones from an earlier save into the same
+directory are removed.
+
+# Arguments
+
+- `results`: Results for each temperature, same length and order as `Ts`.
+- `Ts`: Temperatures evaluated.
+- `model`, `geometry`: Identify the run; they name the directory and are
+  recorded in the metadata.
+- `root`: Base directory under which the directory is created.
+- `measurements`: The optional measurements included, recorded in the metadata
+  (`unknown` if omitted). [`transfer_matrix_Ts`](@ref) passes them
+  automatically.
+
+# Throws
+
+`ArgumentError` if `results` and `Ts` have different lengths.
+
+# Returns
+
+The path to the created directory (see [`transfer_matrix_dirname`](@ref)).
+"""
+function save_transfer_matrix_results(
+    results, Ts, model, geometry;
+    root::AbstractString = "results",
+    measurements = nothing,
+)
+    length(results) == length(Ts) ||
+        throw(ArgumentError("results ($(length(results))) and Ts ($(length(Ts))) must have the same length"))
+
+    dir = transfer_matrix_dirname(model, geometry; root = root)
+    mkpath(dir)
+    save_transfer_matrix_metadata(dir, model, geometry, Ts; measurements = measurements)
+
+    _write_sweep_csv(dir, "measurement_results.csv", _measurement_frame, Ts, results)
+    _write_sweep_csv(dir, "correlation_results.csv", correlation_rows, Ts, results)
+    _write_sweep_csv(dir, "structure_factor_results.csv", structure_factor_rows, Ts, results)
+    _write_sweep_csv(dir, "magnetization_per_orbital_results.csv", magnetization_per_orbital_rows, Ts, results)
+
+    return dir
+end

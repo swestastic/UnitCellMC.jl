@@ -323,14 +323,20 @@ function analyze(ensemble::ExactEnsemble, T)
     weights = exp.(-(ensemble.energies .- first(ensemble.energies)) ./ T)
     Z = sum(weights .* ensemble.degeneracies)
     averages = map(sums -> sum(weights .* sums) ./ Z, ensemble.sums)
+    return _exact_analysis(averages, ensemble.derived, T, ensemble.n_sites)
+end
+
+# Arrange exact averages (a collection of name => value pairs) like the result
+# of a Monte Carlo analysis, evaluating the derived quantities on them.
+function _exact_analysis(averages, derived_specs, T, n_sites)
     primary = Dict(name => (average, zero(average)) for (name, average) in pairs(averages))
 
     # Two identical jackknife samples reduce the bias-corrected jackknife
     # estimator to the function value at the exact averages, with zero error.
     jk = Dict(name => [average, average] for (name, average) in pairs(averages))
     derived = NamedTuple()
-    for d in ensemble.derived
-        derived = merge(derived, d.compute(jk, T, ensemble.n_sites))
+    for d in derived_specs
+        derived = merge(derived, d.compute(jk, T, n_sites))
     end
     return (primary = primary, derived = derived,
             autocorrelation = Dict{Symbol, AutocorrelationResult}())

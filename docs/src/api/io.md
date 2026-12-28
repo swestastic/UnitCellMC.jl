@@ -28,5 +28,8 @@ UnitCellMC.save_tempering_results
 UnitCellMC.enumeration_dirname
 UnitCellMC.save_enumeration_metadata
 UnitCellMC.save_enumeration_results
+UnitCellMC.transfer_matrix_dirname
+UnitCellMC.save_transfer_matrix_metadata
+UnitCellMC.save_transfer_matrix_results
 UnitCellMC._write_sweep_csv
 ```
